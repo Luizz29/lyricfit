@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>LyricFit — studio lyric video</title>
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/studio.css">
+</head>
+<body>
+<header>
+  <div class="logo"><b>LyricFit</b><span>studio 9:16</span></div>
+  <div class="sp"></div>
+  <span class="pill mono">1080×1920 · 30fps · mp4</span>
+</header>
+
+<main>
+  <div class="col form">
+
+    <!-- 01 Song -->
+    <section class="card">
+      <div class="hd"><span class="n">01</span><h2>Lagu</h2><span class="hint">judul & artis untuk overlay</span></div>
+      <div class="bd">
+        <div class="row2">
+          <label class="f"><span>Judul</span><input type="text" id="song" value="" placeholder="judul lagu"></label>
+          <label class="f"><span>Artis</span><input type="text" id="artist" value="" placeholder="nama artis"></label>
+        </div>
+        <label class="f"><span>Audio (mp3/wav/m4a)</span>
+          <div class="drop" id="dropAudio">klik untuk pilih · maks 90 MB
+            <input type="file" id="audio" accept="audio/*"></div>
+          <div class="help" id="audioName"></div>
+        </label>
+      </div>
+    </section>
+
+    <!-- 02 Theme -->
+    <section class="card">
+      <div class="hd"><span class="n">02</span><h2>Gaya visual</h2><span class="hint">satu tema per video</span></div>
+      <div class="bd">
+        <div class="themes" id="themes">
+          {% for key,label in themes.items() %}
+          <button class="th" data-theme="{{ key }}" aria-pressed="{{ 'true' if key=='player' else 'false' }}">
+            <div class="mini">
+              {% if key=='editor'  %}<span class="tag mono">TS</span><i class="bar a"></i><i class="bar c"></i><i class="bar b"></i><i class="bar"></i>
+              {% elif key=='comment' %}<span class="tag mono">REC</span><span class="bubble">rest in peace editor.</span><i class="bar"></i>
+              {% elif key=='lock'    %}<span class="tag mono">IOS</span><span class="clockm">12:00</span><i class="bar a"></i><i class="bar c"></i>
+              {% elif key=='player'  %}<span class="tag mono">AUD</span><span class="serif">last thing you'd remember</span><i class="bar c"></i>
+              {% elif key=='notes'   %}<span class="tag mono">MD</span><span class="note">lonely december.</span>
+              {% else                %}<span class="tag mono">SUB</span><span class="serif" style="font-size:14px">long, lonely<br><i>december</i></span>{% endif %}
+            </div>
+            <div class="cap">{{ label }}</div>
+          </button>
+          {% endfor %}
+        </div>
+        <div class="row2" style="margin-top:12px">
+          <label class="f"><span>Aksen 1</span><input type="color" id="accent" value="#ff5c39"></label>
+          <label class="f"><span>Aksen 2</span><input type="color" id="accent2" value="#8fb8ff"></label>
+        </div>
+        <label class="f"><span>Background (portrait, opsional)</span>
+          <div class="drop" id="dropBg">klik untuk pilih · gradasi gelap jika kosong
+            <input type="file" id="bg" accept="image/*"></div>
+          <div class="thumbs" id="bgThumb"></div>
+        </label>
+        <div class="row3">
+          <label class="f"><span>Grain</span>
+            <select id="grain"><option value="1">ya</option><option value="0">tidak</option></select></label>
+          <label class="f"><span>Vignette</span>
+            <select id="vignette"><option value="1">ya</option><option value="0">tidak</option></select></label>
+          <label class="f"><span>Bar waktu</span>
+            <select id="hud"><option value="1">ya</option><option value="0">tidak</option></select></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 Lyrics -->
+    <section class="card">
+      <div class="hd"><span class="n">03</span><h2>Lirik & timing</h2><span class="hint">mm:ss per baris</span></div>
+      <div class="bd">
+        <div class="tools">
+          <button class="b acc" id="autoLyrics">Cari lirik otomatis</button>
+          <span class="help" id="lyricsStatus">Menggunakan tag judul/artis audio jika ada; kalau tidak, isi judul dan artis. Lagu belum dikenali dari suaranya.</span>
+        </div>
+        <div id="lines"></div>
+        <div class="tools">
+          <button class="b" id="addLine">+ baris</button>
+          <button class="b" id="stamp">Stempel waktu</button>
+          <button class="b" id="pasteToggle">Tempel massal</button>
+        </div>
+        <div id="pasteWrap" style="display:none;margin-top:11px">
+          <label class="f"><span>Lirik ber-timestamp</span>
+            <textarea id="bulk" placeholder="0:12 your perfect house with rose red doors&#10;0:16 i'm the last thing you'd remember&#10;0:21 it's been a long, lonely december"></textarea>
+          </label>
+          <button class="b" id="bulkApply">Muat baris</button>
+          <div class="help">Format: <span class="mono">mm:ss teks</span> · <span class="mono">[mm:ss.cs]</span> · <span class="mono">12.5 | teks</span>. Baris tanpa waktu dilewati.</div>
+        </div>
+        <div class="help">"Stempel waktu" mengisi baris kosong berikutnya dengan posisi pemutar saat ini.</div>
+      </div>
+    </section>
+
+    <!-- 04 Overlays -->
+    <section class="card">
+      <div class="hd"><span class="n">04</span><h2>Teks overlay</h2><span class="hint">dipakai tema masing-masing</span></div>
+      <div class="bd">
+        <div class="row2">
+          <label class="f"><span>Stiker komentar</span><input type="text" id="comment" value="rest in peace editor."></label>
+          <label class="f"><span>Chip caption</span><input type="text" id="caption" value="ngedit sekarang tinggal ngeprompt aja"></label>
+        </div>
+        <div class="row2">
+          <label class="f"><span>Tanggal (lock)</span><input type="text" id="date" value="Rabu, 31 Desember"></label>
+          <label class="f"><span>Jam (lock)</span><input type="text" id="clock" value="12:00"></label>
+        </div>
+        <div class="row2">
+          <label class="f"><span>Label notifikasi</span><input type="text" id="notifLabel" value="SEKARANG · MUSIK"></label>
+          <label class="f"><span>Kicker (sub)</span><input type="text" id="kicker" value="lyric video"></label>
+        </div>
+        <label class="f"><span>Baris kecil (sub)</span><input type="text" id="subline" placeholder="judul lagu — artis"></label>
+      </div>
+    </section>
+
+    <!-- 05 Render -->
+    <section class="card">
+      <div class="hd"><span class="n">05</span><h2>Render</h2><span class="hint">preview 720p · hasil 1080p</span></div>
+      <div class="bd">
+        <div class="row2">
+          <label class="f"><span>Durasi (detik)</span>
+            <input type="number" id="duration" min="3" max="300" value="34"></label>
+          <label class="f"><span>Gerak kamera</span>
+            <select id="motion"><option value="1">ya</option><option value="0">diam</option></select></label>
+        </div>
+        <div class="tools">
+          <button class="b" id="refresh">Perbarui pratinjau</button>
+          <button class="b acc" id="render">Render MP4</button>
+        </div>
+        <div class="prog" style="margin-top:11px"><i id="progFill"></i></div>
+        <div class="status" id="status"></div>
+        <div id="out">
+          <div class="mono" style="font-size:11px;color:var(--dim2)">hasil</div>
+          <video id="outVid" controls playsinline></video>
+          <div class="dl">
+            <a id="dl" href="#">Unduh MP4</a>
+            <a id="again" href="#" style="background:var(--p2);color:var(--fg)">Render ulang</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col prev">
+    <div class="pv-head"><h3>Pratinjau</h3><span id="pvInfo">—</span></div>
+    <div class="pv-wrap">
+      <div class="pv-frame">
+        <iframe id="pv" src="about:blank" title="pratinjau"></iframe>
+        <div class="empty" id="pvEmpty">Taruh lirik dulu,<br>lalu tekan Perbarui pratinjau.</div>
+      </div>
+    </div>
+    <div class="plays">
+      <button class="b" id="play">Putar lagu</button>
+      <div class="prog" id="pvSeek" role="slider" aria-label="Posisi lagu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="pvProg"></i></div>
+      <span class="mono" id="pvtc" style="font-size:11px;color:var(--dim2)">0:00</span>
+    </div>
+    <div class="status">Pratinjau 720×1280 diperkecil ke 45%.<br>Unduhan 1080×1920.</div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = { theme: 'player', pid: null, dur: null, raf: null, t: 0, playing: false, last: 0, lines: [] };
+
+/* theme */
+$('#themes').addEventListener('click', e => {
+  const b = e.target.closest('.th'); if (!b) return;
+  document.querySelectorAll('.th').forEach(x => x.setAttribute('aria-pressed', x === b));
+  state.theme = b.dataset.theme;
+  refresh();
+});
+
+/* timing helpers */
+function fmtT(sec) {
+  sec = Math.max(0, Math.round(sec * 10) / 10);
+  const m = Math.floor(sec / 60), s = sec - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+}
+function parseT(str) {
+  const m = String(str).trim().match(/^(\d{1,2}):(\d{1,2}(?:[.,]\d)?)$/);
+  if (m) return parseInt(m[1]) * 60 + parseFloat(m[2].replace(',', '.'));
+  const n = parseFloat(str);
+  return isNaN(n) ? null : n;
+}
+
+/* lyric rows */
+function addRow(t, text, words) {
+  const row = document.createElement('div');
+  row.className = 'lrow';
+  if (Array.isArray(words) && words.length) row.dataset.words = JSON.stringify(words);
+  row.innerHTML = `<input class="t mono" value="${t != null ? fmtT(t) : ''}" placeholder="0:00">
+    <input class="x" placeholder="baris lirik" value="${text ? text.replace(/"/g, '&quot;') : ''}">
+    <button class="del" title="hapus">×</button>`;
+  row.querySelector('.del').onclick = () => { row.remove(); syncLines(); };
+  row.querySelector('.x').addEventListener('input', () => { delete row.dataset.words; syncLines(); });
+  row.querySelector('.t').addEventListener('change', () => {
+    const v = parseT(row.querySelector('.t').value);
+    row.querySelector('.t').value = v == null ? '' : fmtT(v);
+    syncLines();
+  });
+  $('#lines').appendChild(row);
+  return row;
+}
+function syncLines() {
+  state.lines = [...document.querySelectorAll('.lrow')]
+    .map(r => {
+      const line = { t: parseT(r.querySelector('.t').value), text: r.querySelector('.x').value.trim() };
+      if (r.dataset.words) {
+        try {
+          const words = JSON.parse(r.dataset.words);
+          // Word timing is only valid while the words still spell this line.
+          if (Array.isArray(words) && words.map(w => w.w).join(' ') === line.text) line.words = words;
+        } catch (_) {}
+      }
+      return line;
+    })
+    .filter(l => l.text)
+    .sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+  $('#pvInfo').textContent = state.lines.length ? `${state.lines.length} baris` : '—';
+}
+$('#addLine').onclick = () => { addRow(state.t || 0, '').querySelector('.x').focus(); syncLines(); };
+$('#stamp').onclick = () => {
+  const empty = [...document.querySelectorAll('.lrow')].find(r => !r.querySelector('.t').value.trim()) || addRow(null, '');
+  empty.querySelector('.t').value = fmtT(state.t);
+  empty.classList.add('stamp');
+  empty.querySelector('.x').focus();
+  syncLines();
+};
+$('#pasteToggle').onclick = () => {
+  const w = $('#pasteWrap');
+  w.style.display = w.style.display === 'none' ? 'block' : 'none';
+};
+$('#bulkApply').onclick = () => {
+  $('#lines').innerHTML = '';
+  $('#bulk').value.split('\n').forEach(l => {
+    const m = l.trim().match(/^(?:\[)?(\d{1,2}):(\d{1,2}(?:[.,]\d{1,2})?)(?:\])?\s+(.+)$/);
+    if (m) addRow(parseInt(m[1]) * 60 + parseFloat(m[2].replace(',', '.')), m[3]);
+  });
+  syncLines();
+  refresh();
+};
+
+/* uploads */
+function wireDrop(inputSel, dropSel, cb) {
+  const inp = $(inputSel), drop = $(dropSel);
+  drop.onclick = () => inp.click();
+  inp.onchange = () => cb(inp.files[0]);
+  drop.ondragover = e => e.preventDefault();
+  drop.ondrop = e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) cb(f); };
+}
+let bgFile = null, bgURL = null;
+let audioFile = null, audioURL = null;
+const audioEl = new Audio();
+audioEl.preload = 'metadata';
+audioEl.addEventListener('loadedmetadata', () => {
+  if (!Number.isFinite(audioEl.duration)) return;
+  $('#duration').value = String(Math.min(300, Math.max(3, Math.ceil(audioEl.duration))));
+  state.t = 0;
+  refresh();
+});
+audioEl.addEventListener('ended', () => {
+  state.t = audioEl.currentTime;
+  renderPreviewAt(state.t);
+  stop();
+});
+function audioDurationReady() {
+  if (!audioFile) return Promise.resolve(null);
+  if (Number.isFinite(audioEl.duration)) return Promise.resolve(audioEl.duration);
+  if (audioEl.error) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      resolve(Number.isFinite(audioEl.duration) ? audioEl.duration : null);
+    };
+    const timer = setTimeout(finish, 12000);
+    audioEl.addEventListener('loadedmetadata', finish, { once: true });
+    audioEl.addEventListener('error', finish, { once: true });
+  });
+}
+audioEl.addEventListener('error', () => { $('#pvInfo').textContent = 'audio tidak dapat diputar'; });
+wireDrop('#audio', '#dropAudio', f => {
+  if (!f) return;
+  audioFile = f;
+  if (audioURL) URL.revokeObjectURL(audioURL);
+  audioURL = URL.createObjectURL(f);
+  audioEl.src = audioURL;
+  $('#audioName').textContent = `${f.name} · ${(f.size / 1048576).toFixed(1)} MB`;
+});
+wireDrop('#bg', '#dropBg', f => {
+  if (!f) return;
+  bgFile = f;
+  if (bgURL) URL.revokeObjectURL(bgURL);
+  bgURL = URL.createObjectURL(f);
+  $('#bgThumb').innerHTML = `<img src="${bgURL}" alt="">`;
+  refresh();
+});
+
+/* form payload */
+function buildForm(includeAudio = false) {
+  const fd = new FormData();
+  ['song', 'artist', 'accent', 'accent2', 'comment', 'caption', 'date', 'clock',
+   'notifLabel', 'kicker', 'subline', 'grain', 'vignette', 'hud', 'motion', 'duration']
+    .forEach(k => fd.append(k, $('#' + k).value));
+  fd.append('theme', state.theme);
+  fd.append('lines_json', JSON.stringify(state.lines.filter(l => l.t != null)));
+  if (bgFile) fd.append('bg', bgFile);
+  if (includeAudio && audioFile) fd.append('audio', audioFile, audioFile.name);
+  return fd;
+}
+
+/* preview refresh */
+async function refresh() {
+  syncLines();
+  const usable = state.lines.filter(l => l.t != null);
+  if (!usable.length) { $('#pvEmpty').style.display = 'grid'; $('#pvInfo').textContent = '—'; return; }
+  try {
+    const r = await fetch('/api/preview', { method: 'POST', body: buildForm() });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'gagal');
+    state.pid = d.id; state.dur = d.duration;
+    $('#pvEmpty').style.display = 'none';
+    $('#pv').src = `/stage/${d.id}`;
+    $('#pvInfo').textContent = `${d.lines} baris · ${Math.round(d.duration)}s`;
+    stop();
+  } catch (e) { $('#pvInfo').textContent = 'gagal'; }
+}
+
+/* preview playback */
+function renderPreviewAt(t) {
+  const w = $('#pv').contentWindow;
+  if (w && w.renderAt) w.renderAt(t);
+  const pct = state.dur ? Math.max(0, Math.min(100, t / state.dur * 100)) : 0;
+  $('#pvProg').style.width = pct + '%';
+  $('#pvSeek').setAttribute('aria-valuenow', String(Math.round(pct)));
+  $('#pvtc').textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+}
+function frame(ts) {
+  if (!state.playing || !state.dur) return;
+  if (audioFile) state.t = audioEl.currentTime;
+  else state.t = Math.min(state.dur, state.t + (ts - state.last) / 1000);
+  state.last = ts;
+  renderPreviewAt(state.t);
+  if (state.t >= state.dur || (audioFile && audioEl.ended)) { stop(); return; }
+  state.raf = requestAnimationFrame(frame);
+}
+function stop() {
+  state.playing = false;
+  cancelAnimationFrame(state.raf);
+  if (!audioEl.paused) audioEl.pause();
+  $('#play').textContent = 'Putar lagu';
+}
+$('#play').onclick = async () => {
+  if (state.playing) { stop(); return; }
+  if (!state.pid) await refresh();
+  if (!state.pid || !state.dur) return;
+  if (state.t >= state.dur - 0.2) state.t = 0;
+  if (audioFile) {
+    audioEl.currentTime = Math.min(state.t, Math.max(0, audioEl.duration - 0.05));
+    try { await audioEl.play(); }
+    catch (_) { $('#pvInfo').textContent = 'ketuk Putar lagu untuk mulai audio'; return; }
+  }
+  state.playing = true;
+  state.last = performance.now();
+  $('#play').textContent = 'Jeda';
+  renderPreviewAt(state.t);
+  state.raf = requestAnimationFrame(frame);
+};
+function seekPreview(clientX) {
+  const rect = $('#pvSeek').getBoundingClientRect();
+  if (!state.dur || !rect.width) return;
+  state.t = Math.max(0, Math.min(state.dur, (clientX - rect.left) / rect.width * state.dur));
+  if (audioFile && Number.isFinite(audioEl.duration)) audioEl.currentTime = Math.min(state.t, audioEl.duration);
+  renderPreviewAt(state.t);
+}
+$('#pvSeek').addEventListener('click', event => seekPreview(event.clientX));
+$('#pvSeek').addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  state.t = Math.max(0, Math.min(state.dur || 0, state.t + (event.key === 'ArrowRight' ? 5 : -5)));
+  if (audioFile) audioEl.currentTime = Math.min(state.t, audioEl.duration || state.t);
+  renderPreviewAt(state.t);
+});
+
+/* render */
+$('#render').onclick = async () => {
+  syncLines();
+  if (!state.lines.filter(l => l.t != null).length) { setStatus('Isi minimal satu baris dengan waktu.', true); return; }
+  $('#render').disabled = true; $('#out').classList.remove('on');
+  setStatus('Menyiapkan…');
+  const fd = buildForm(true);
+  try {
+    const r = await fetch('/api/render', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'gagal');
+    poll(d.job);
+  } catch (e) { setStatus('Gagal: ' + e.message, true); $('#render').disabled = false; }
+};
+async function poll(job) {
+  const d = await (await fetch(`/api/job/${job}`)).json();
+  $('#progFill').style.width = (d.progress * 100) + '%';
+  if (d.state === 'queued') setStatus('Menunggu antrean…');
+  if (d.state === 'rendering') setStatus(`Merender ${Math.round(d.progress * 100)}% · jangan tutup tab`);
+  if (d.state === 'done') {
+    setStatus('Selesai.', false, true);
+    $('#progFill').style.width = '100%';
+    $('#out').classList.add('on');
+    const url = `/api/file/${job}`;
+    $('#outVid').src = url; $('#dl').href = url;
+    $('#render').disabled = false;
+    return;
+  }
+  if (d.state === 'error') { setStatus('Gagal: ' + d.error, true); $('#render').disabled = false; return; }
+  setTimeout(() => poll(job), 900);
+}
+function setStatus(msg, err, ok) {
+  const el = $('#status');
+  el.textContent = msg;
+  el.className = 'status' + (err ? ' err' : '') + (ok ? ' ok' : '');
+}
+
+$('#autoLyrics').onclick = async () => {
+  const button = $('#autoLyrics');
+  const fd = new FormData();
+  fd.append('song', $('#song').value);
+  fd.append('artist', $('#artist').value);
+  if ($('#audio').files[0]) fd.append('audio', $('#audio').files[0]);
+  button.disabled = true;
+  $('#lyricsStatus').textContent = 'Mencari lirik bertiming, lalu menyelaraskan tiap kata ke vokal audio… ini bisa makan waktu untuk lagu panjang.';
+  try {
+    const audioDuration = await audioDurationReady();
+    if (audioDuration) fd.append('audio_duration', String(audioDuration));
+    const response = await fetch('/api/lyrics', { method: 'POST', body: fd });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Pencarian gagal.');
+    $('#lines').innerHTML = '';
+    data.lines.forEach(line => addRow(line.t, line.text, line.words));
+    $('#song').value = data.song;
+    $('#artist').value = data.artist;
+    const syncRatio = Number(data.sync_ratio) || 1;
+    const syncLabel = data.aligned
+      ? ' · timing per kata diselaraskan ke vokal audio (real-time)'
+      : Math.abs(syncRatio - 1) > 0.01
+      ? ` · timing disesuaikan ${Math.round(syncRatio * 100)}% ke audio`
+      : ' · timing mengikuti durasi audio';
+    $('#lyricsStatus').textContent = `${data.lines.length} baris bertiming · sumber ${data.source}${syncLabel}. Periksa kecocokan sebelum render.`;
+    syncLines();
+    await refresh();
+  } catch (error) {
+    $('#lyricsStatus').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+/* init */
+$('#subline').value = '';
+$('#song').addEventListener('input', () => {
+  $('#subline').value = [$('#song').value, $('#artist').value].filter(Boolean).join(' — ');
+});
+$('#artist').addEventListener('input', () => {
+  $('#subline').value = [$('#song').value, $('#artist').value].filter(Boolean).join(' — ');
+});
+$('#refresh').onclick = refresh;
+$('#again').onclick = e => { e.preventDefault(); $('#render').click(); };
+['#song', '#artist', '#accent', '#accent2', '#comment', '#caption', '#date', '#clock',
+ '#notifLabel', '#kicker', '#subline'].forEach(s =>
+  $(s).addEventListener('change', () => { if (state.pid) refresh(); }));
+$('#pv').addEventListener('load', () => {
+  const w = $('#pv').contentWindow;
+  if (w && w.renderAt) w.renderAt(state.t);
+});
+syncLines();
+refresh();
+</script>
+</body>
+</html>

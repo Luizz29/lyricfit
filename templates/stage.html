@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>stage</title>
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/stage.css">
+<style>html,body{background:transparent}</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bgwrap"><div id="bg"></div></div>
+  <div id="scrim"></div>
+
+  <!-- A. editor -->
+  <section class="scene" id="s-editor">
+    <div class="win" id="win">
+      <div class="ttl"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i>
+        <span id="winpath" style="margin-left:12px;font:400 12px/1 LF-Mono,monospace;color:#7d8695"></span></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="ed">
+        <div class="gut" id="gut"></div>
+        <div class="code" id="code"></div>
+      </div>
+      <div class="statusbar"><span>UTF-8&nbsp;&nbsp;LF&nbsp;&nbsp;TypeScript</span><span><b>●</b>&nbsp;prettier&nbsp;&nbsp;Ln <i id="ln">1</i>, Col 1</span></div>
+    </div>
+  </section>
+
+  <!-- B. comment -->
+  <section class="scene" id="s-comment">
+    <div class="rec">
+      <div class="recbar"><i class="recdot"></i><span id="recname"></span></div>
+      <div class="recbody" id="recbody"></div>
+    </div>
+    <div class="sticker">
+      <div class="srow"><i class="sav"></i><span class="slbl">Balas komentar · @kamu</span></div>
+      <div class="stxt" id="cmtext"></div>
+    </div>
+    <div class="chip" id="chip"></div>
+  </section>
+
+  <!-- C. lock -->
+  <section class="scene" id="s-lock">
+    <div class="locktop">
+      <div class="ldow" id="ldow"></div>
+      <div class="lclock" id="lclock"></div>
+    </div>
+    <div class="lnotif" id="lnotif">
+      <div class="lico">♪</div>
+      <div style="flex:1;min-width:0">
+        <div class="lmeta" id="lmeta"></div>
+        <div class="llyr" id="llyr"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- D. player -->
+  <section class="scene" id="s-player">
+    <div class="art">
+      <div class="artbg" id="artbg"></div>
+      <div class="arthole"><i id="arthole"></i></div>
+      <div class="arttxt"><span class="artname" id="artname"></span>
+        <span class="wav" id="wav"></span></div>
+    </div>
+    <div class="lyrblock" id="lyrblock"></div>
+  </section>
+
+  <!-- E. notes -->
+  <section class="scene" id="s-notes">
+    <div class="paper">
+      <div class="paperhd"><b>Catatan</b><span id="pstamp"></span></div>
+      <div id="paperlines"></div>
+    </div>
+  </section>
+
+  <!-- F. subtitle -->
+  <section class="scene" id="s-sub">
+    <div class="kick"><i></i><span id="kick"></span></div>
+    <div class="big" id="big"></div>
+    <div class="subsmall" id="subsmall"></div>
+  </section>
+
+  <div id="vignette"></div>
+  <div id="grain"></div>
+  <div id="flash"></div>
+  <div id="hud"><div id="bar"><div id="barfill"></div></div>
+    <div id="tc"><span id="tcA">0:00</span><span id="tcB">0:00</span></div></div>
+</div>
+
+<script>
+const P = {{ project|tojson }};
+const lines = (P.lines || []).slice().sort((a, b) => a.t - b.t);
+const DUR = Math.max(0.5, P.duration || (lines.length ? lines[lines.length - 1].t + 4 : 1));
+const $ = s => document.querySelector(s);
+const CLAMP = (v, a, b) => (v < a ? a : v > b ? b : v);
+const EASE = t => 1 - Math.pow(1 - t, 3);
+const pad = n => String(n).padStart(2, '0');
+
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const rnd = (seed, n) => (hash(seed + '|' + n) % 1000) / 1000;
+
+function activeIndex(t) {
+  let i = -1;
+  for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
+  return i;
+}
+function lineTiming(t, i) {
+  const start = lines[i].t;
+  const end = i + 1 < lines.length ? lines[i + 1].t : Math.max(DUR, start + 3);
+  const reveal = CLAMP((end - start) * 0.58, 0.7, 2.6);
+  return { p: CLAMP((t - start) / reveal, 0, 1), out: CLAMP((t - (end - 0.26)) / 0.26, 0, 1), end };
+}
+
+// Real-time reveal: when a line carries per-word vocal timestamps
+// (line.words from word-level alignment), the text appears word by word
+// exactly as it is sung — a word is typed out over its own sung duration
+// and completed words stay. No guessing, no linear interpolation.
+function wordShown(L, t) {
+  const parts = [];
+  for (const wd of L.words) {
+    if (t >= wd.end) { parts.push(wd.w); continue; }
+    if (t >= wd.t) {
+      const wp = CLAMP((t - wd.t) / Math.max(0.05, wd.end - wd.t), 0, 1);
+      parts.push(wd.w.slice(0, Math.ceil(wp * wd.w.length * 0.9999)));
+    }
+    break;
+  }
+  return parts.join(' ');
+}
+
+function boot() {
+  const theme = P.theme || 'editor';
+  document.querySelectorAll('.scene').forEach(s => s.classList.remove('on'));
+  ($('#s-' + theme) || $('#s-editor')).classList.add('on');
+
+  document.documentElement.style.setProperty('--accent', P.accent);
+  document.documentElement.style.setProperty('--accent2', P.accent2);
+
+  if (P.bg) {
+    const u = `url("${P.bg}")`;
+    $('#bg').style.backgroundImage = u;
+    $('#artbg').style.backgroundImage = u;
+    $('#arthole').style.backgroundImage = u;
+  }
+
+  const slug = (P.song || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  $('#winpath').textContent = `~/render/${slug}/`;
+  $('#recname').textContent = `${slug}__rec 21-14-08.mp4`;
+  $('#artname').textContent = (P.song || 'untitled').toLowerCase();
+  $('#pstamp').textContent = 'Hari ini 21.14';
+  $('#chip').textContent = P.caption;
+  $('#cmtext').textContent = P.comment;
+  $('#ldow').textContent = P.date;
+  $('#lclock').textContent = P.clock;
+  $('#lmeta').textContent = (P.notifLabel || '').toUpperCase();
+  $('#kick').textContent = P.kicker;
+  $('#subsmall').textContent = P.subline || ((P.song || '') + (P.artist ? ' — ' + P.artist : ''));
+
+  const tabs = ['lyrics.ts', 'render.ts', 'index.ts', 'notes.md'];
+  $('#tabs').innerHTML = tabs.map((t, i) => `<span class="tab${i ? '' : ' act'}">${t}</span>`).join('');
+  $('#wav').innerHTML = Array.from({ length: 22 },
+    (_, i) => `<i style="height:${(18 * (0.35 + rnd('wav', i) * 0.65)).toFixed(1)}px"></i>`).join('');
+
+  $('#tcB').textContent = `${Math.floor(DUR / 60)}:${pad(Math.floor(DUR % 60))}`;
+  if (P.hud === false) $('#hud').style.display = 'none';
+  if (P.grain === false) $('#grain').style.opacity = 0;
+  if (P.vignette === false) $('#vignette').style.opacity = 0;
+
+  if (theme === 'editor') {
+    $('#gut').innerHTML = Array.from({ length: 16 }, (_, i) => `<div>${i + 1}</div>`).join('');
+    $('#code').innerHTML =
+      `<span class="cm">// ${(P.song || 'untitled').toLowerCase()} — lirik</span>\n` +
+      `<span class="kw">function</span> <span class="fn">${slug || 'untitled'}</span>() {\n` +
+      `  <span class="kw">while</span> (<span class="lit">heart</span>.<span class="fn">beats</span>) {\n` +
+      lines.map((_, i) => `    <span class="lit" id="cl${i}"></span><br>`).join('') +
+      `  }\n}`;
+  }
+  if (theme === 'notes')
+    $('#paperlines').innerHTML = lines.map((_, i) => `<div class="nline" data-i="${i}"></div>`).join('');
+}
+
+function renderAt(t) {
+  t = CLAMP(t, 0, DUR);
+  const theme = P.theme || 'editor';
+  const i = activeIndex(t);
+  const prog = t / DUR;
+  const move = P.motion === false ? 0 : 1;
+
+  $('#bg').style.transform =
+    `scale(${(1.055 + prog * 0.075 * move).toFixed(4)}) translate(${(Math.sin(t * 0.35) * 8 * move).toFixed(2)}px, ${(Math.cos(t * 0.28) * 10 * move).toFixed(2)}px)`;
+  $('#barfill').style.width = (prog * 100).toFixed(2) + '%';
+  $('#tcA').textContent = `0:${pad(Math.floor(t))}`;
+
+  let flash = 0;
+  if (i >= 0) {
+    const d = t - lines[i].t;
+    if (d < 0.16) flash = (1 - d / 0.16) * 0.10;
+  }
+  $('#flash').style.opacity = P.flash === false ? 0 : flash.toFixed(3);
+  if (i < 0) return;
+
+  const L = lines[i];
+  let { p, out } = lineTiming(t, i);
+  let shown;
+  if (L.words && L.words.length) {
+    shown = wordShown(L, t);
+    p = CLAMP(shown.length / Math.max(1, L.text.length), 0, 1);
+  } else {
+    shown = L.text.slice(0, Math.ceil(p * L.text.length * 0.9999));
+  }
+  const vis = 1 - out;
+  const y = (1 - EASE(p)) * 26 - out * 20;
+
+  if (theme === 'editor') {
+    for (let k = 0; k < lines.length; k++) {
+      const el = document.getElementById('cl' + k);
+      if (!el) continue;
+      el.textContent = k < i ? lines[k].text : k === i ? shown : '';
+    }
+    let care = document.getElementById('caret');
+    if (!care) {
+      care = document.createElement('span');
+      care.id = 'caret';
+      const host = document.getElementById('cl' + i);
+      if (host) host.after(care); else $('#code').appendChild(care);
+    } else if (care.previousElementSibling?.id !== 'cl' + i) {
+      const host = document.getElementById('cl' + i);
+      if (host) host.after(care);
+    }
+    care.style.opacity = (Math.floor(t * 3.2) % 2 || out > 0.4) ? 0.12 : 1;
+    $('#ln').textContent = 4 + i * 1;
+    $('#win').style.transform =
+      `translateY(${(y * 0.35).toFixed(2)}px) rotate(${((rnd('tilt', 0) - 0.5) * 1.1).toFixed(3)}deg)`;
+  }
+
+  if (theme === 'comment') {
+    $('#chip').style.opacity = vis.toFixed(3);
+    $('#chip').style.transform = `translateX(-50%) translateY(${(out * 16).toFixed(2)}px)`;
+    $('#recbody').innerHTML =
+      `<div style="font:500 ${(30 + p * 6).toFixed(1)}px/1.25 LF-Serif,serif;color:rgba(255,255,255,${(0.12 + 0.06 * p).toFixed(3)});text-align:center;padding:0 40px">${shown || '&nbsp;'}</div>`;
+  }
+
+  if (theme === 'lock') {
+    const cut = Math.max(0, shown.length - 16);
+    $('#llyr').innerHTML = `<span class="dim">${shown.slice(0, cut)}</span>${shown.slice(cut)}`;
+    $('#lnotif').style.transform = `translateY(${(y * 0.6).toFixed(2)}px)`;
+    $('#lnotif').style.opacity = (0.5 + 0.5 * vis).toFixed(3);
+  }
+
+  if (theme === 'player') {
+    const prev = i > 0 ? lines[i - 1].text : '';
+    const next = i + 1 < lines.length ? lines[i + 1].text : '';
+    $('#lyrblock').innerHTML =
+      `<span class="a">${prev}</span><span class="b">${shown}</span><span class="c">${next}</span>`;
+    $('#lyrblock').style.transform = `translateY(${(y * 0.5).toFixed(2)}px)`;
+    $('#lyrblock').style.opacity = (0.32 + 0.68 * vis).toFixed(3);
+    document.querySelectorAll('#wav i').forEach((b, k) => {
+      b.style.height = (18 * (0.45 + 0.55 * Math.abs(Math.sin(t * 2.6 + k * 0.7)))).toFixed(1) + 'px';
+    });
+  }
+
+  if (theme === 'notes') {
+    for (let k = 0; k < lines.length; k++) {
+      const el = document.querySelector(`.nline[data-i="${k}"]`);
+      if (!el) continue;
+      if (k < i) el.innerHTML = `<hit>${lines[k].text}</hit>`;
+      else if (k === i) el.innerHTML = shown + (out > 0.5 ? '' : '<span class="ncaret"></span>');
+      else el.textContent = '';
+    }
+    $('#paperlines').style.transform = `translateY(${-Math.max(0, i - 4) * 46}px)`;
+  }
+
+  if (theme === 'sub') {
+    const parts = shown.split(/(\*[^*]*\*?)/).filter(Boolean);
+    $('#big').innerHTML = parts.map(x => (x.startsWith('*') ? `<em>${x.replace(/\*/g, '')}</em>` : x)).join('');
+    $('#big').style.transform = `translateY(${y.toFixed(2)}px)`;
+    $('#big').style.opacity = (0.1 + 0.9 * vis).toFixed(3);
+  }
+}
+
+window.renderAt = renderAt;
+window.DUR = DUR;
+window.__ready = false;
+const faces = ['400 40px LF-Serif', 'italic 400 40px LF-Serif', '400 20px LF-Inter',
+               '600 20px LF-Inter', '700 20px LF-Inter', '800 20px LF-Inter', '400 16px LF-Mono'];
+Promise.all(faces.map(f => document.fonts.load(f)))
+  .catch(() => {})
+  .then(() => {
+    boot();
+    renderAt(0);
+    requestAnimationFrame(() => { window.__ready = true; });
+  });
+</script>
+</body>
+</html>
